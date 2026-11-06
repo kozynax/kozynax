@@ -159,7 +159,7 @@ namespace ZXMAK2.Host.Terminal
                 if ((isHot && enabled) || isChecked)
                     _terminal.FillRect(slot.X, slot.Y, slot.Width, slot.Height, isChecked ? CheckedBg : SelectedBg);
 
-                if (ImagePainter == null || item.Image == null || !enabled)
+                if (ImagePainter == null || item.Image == null)
                     continue;
 
                 try
@@ -171,7 +171,7 @@ namespace ZXMAK2.Host.Terminal
                         var key = item.ImageKey != null ? item.ImageKey() : item.Tip;
                         var ix = slot.X + (slot.Width - _iconSize) / 2;
                         var iy = slot.Y;
-                        ImagePainter.DrawPng(ix, iy, _iconSize, _iconSize, key ?? item.Tip, stream);
+                        ImagePainter.DrawPng(ix, iy, _iconSize, _iconSize, key ?? item.Tip, stream, enabled);
                     }
                 }
                 catch

@@ -8,6 +8,9 @@ namespace ZXMAK2.Host.Terminal
     /// </summary>
     public interface IMenuImagePainter
     {
-        void DrawPng(int x, int y, int width, int height, string cacheKey, Stream png);
+        /// <param name="enabled">
+        /// When false, hosts should draw a dimmed grayscale version of the icon.
+        /// </param>
+        void DrawPng(int x, int y, int width, int height, string cacheKey, Stream png, bool enabled = true);
     }
 }

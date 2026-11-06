@@ -22,22 +22,30 @@ namespace ZXMAK2.Host.SdlBackend
             _renderer = renderer;
         }
 
-        public void DrawPng(int x, int y, int width, int height, string cacheKey, Stream png)
+        // Dim disabled icons (~40% luminance) so they stay visible but clearly inactive.
+        private const int DisabledLumaScale = 102; // / 255
+
+        public void DrawPng(int x, int y, int width, int height, string cacheKey, Stream png, bool enabled = true)
         {
             if (_disposed || _renderer == null || png == null || width <= 0 || height <= 0)
                 return;
 
             var key = string.IsNullOrEmpty(cacheKey) ? Guid.NewGuid().ToString("N") : cacheKey;
-            var texture = EnsureTexture(key, png);
+            if (!enabled)
+                key += ":disabled";
+
+            var texture = EnsureTexture(key, png, enabled);
             if (texture == null)
                 return;
 
             var dst = new Silk.NET.Maths.Rectangle<int>(x, y, width, height);
             _sdl.SetTextureBlendMode(texture, BlendMode.Blend);
+            _sdl.SetTextureColorMod(texture, 255, 255, 255);
+            _sdl.SetTextureAlphaMod(texture, 255);
             _sdl.RenderCopy(_renderer, texture, null, &dst);
         }
 
-        private Texture* EnsureTexture(string key, Stream png)
+        private Texture* EnsureTexture(string key, Stream png, bool enabled)
         {
             if (_textures.TryGetValue(key, out var existing) && existing != IntPtr.Zero)
                 return (Texture*)existing;
@@ -59,10 +67,21 @@ namespace ZXMAK2.Host.SdlBackend
             var bgra = new byte[rgba.Length];
             for (var i = 0; i < rgba.Length; i += 4)
             {
-                bgra[i] = rgba[i + 2];
-                bgra[i + 1] = rgba[i + 1];
-                bgra[i + 2] = rgba[i];
-                bgra[i + 3] = rgba[i + 3];
+                var r = rgba[i];
+                var g = rgba[i + 1];
+                var b = rgba[i + 2];
+                var a = rgba[i + 3];
+                if (!enabled)
+                {
+                    // BT.601 luma, then dim for a muted disabled look.
+                    var luma = (r * 30 + g * 59 + b * 11) / 100;
+                    luma = luma * DisabledLumaScale / 255;
+                    r = g = b = (byte)luma;
+                }
+                bgra[i] = b;
+                bgra[i + 1] = g;
+                bgra[i + 2] = r;
+                bgra[i + 3] = a;
             }
 
             var texture = _sdl.CreateTexture(
