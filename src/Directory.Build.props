@@ -24,6 +24,7 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ZXMAK2.Host\Keyboard.config" LogicalName="ZXMAK2.Host.Keyboard.config" />
     <EmbeddedResource Include="ZXMAK2\machines.config" LogicalName="ZXMAK2.machines.config" />
+    <EmbeddedResource Include="ZXMAK2\boot.zip" LogicalName="ZXMAK2.Resources.boot.zip" />
   </ItemGroup>
 
   <ItemGroup>

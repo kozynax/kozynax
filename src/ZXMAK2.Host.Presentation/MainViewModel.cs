@@ -17,6 +17,7 @@ using Kozynax.Cli;
 using Kozynax.Lua;
 using Kozynax.UI;
 using ZXMAK2.Mvvm.Attributes;
+using ZXMAK2.Resources;
 
 
 
@@ -949,9 +950,7 @@ namespace ZXMAK2.Host.Presentation
 
         private bool CommandQuickLoad_OnCanExecute()
         {
-            var fileName = Path.Combine(Utils.GetAppFolder(), "boot.zip");
-            return m_vm != null &&
-                File.Exists(fileName);
+            return m_vm != null;
         }
 
         private void CommandQuickLoad_OnExecute()
@@ -960,23 +959,39 @@ namespace ZXMAK2.Host.Presentation
             {
                 return;
             }
-            var fileName = Path.Combine(Utils.GetAppFolder(), "boot.zip");
+            var folder = Utils.GetAppFolder();
+            var fileName = Path.Combine(folder, "boot.zip");
             if (!File.Exists(fileName))
-            {
-                m_userMessage.Error("Quick snapshot boot.zip is missing!");
-                return;
-            }
+                fileName = Path.Combine(folder, "boot.szx");
             var running = m_vm.IsRunning;
             m_vm.DoStop();
             try
             {
-                if (m_vm.Spectrum.BusManager.LoadManager.CheckCanOpenFileName(fileName))
+                if (File.Exists(fileName))
                 {
-                    m_vm.Spectrum.BusManager.LoadManager.OpenFileName(fileName, true);
+                    if (m_vm.Spectrum.BusManager.LoadManager.CheckCanOpenFileName(fileName))
+                    {
+                        m_vm.Spectrum.BusManager.LoadManager.OpenFileName(fileName, true);
+                    }
+                    else
+                    {
+                        m_userMessage.Error("Cannot open quick snapshot boot.zip!");
+                    }
                 }
                 else
                 {
-                    m_userMessage.Error("Cannot open quick snapshot boot.zip!");
+                    using (var stream = ResourceImages.BootZip)
+                    {
+                        if (m_vm.Spectrum.BusManager.LoadManager.CheckCanOpenFileStream("boot.zip", stream))
+                        {
+                            stream.Position = 0;
+                            m_vm.Spectrum.BusManager.LoadManager.OpenFileStream("boot.zip", stream);
+                        }
+                        else
+                        {
+                            m_userMessage.Error("Cannot open quick snapshot boot.zip!");
+                        }
+                    }
                 }
             }
             finally
