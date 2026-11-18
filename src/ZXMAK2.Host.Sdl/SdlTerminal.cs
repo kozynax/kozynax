@@ -294,8 +294,10 @@ namespace ZXMAK2.Host.SdlBackend
                     return (char)(sym - 32);
                 return (char)sym;
             }
-            if (sym >= 32 && sym < 127)
+            if (sym >= '0' && sym <= '9' && (mods & TerminalKeyModifiers.Shift) == 0)
                 return (char)sym;
+            if (sym == ' ')
+                return ' ';
             return '\0';
         }
 
