@@ -681,17 +681,8 @@ namespace ZXMAK2.Host.SdlBackend
             debuggerCommand.Execute(this);
             _keyboard.Reset();
 
-            // Debugger.Execute blocks until the dialog is closed. Resume emulation
-            // if it was running before we paused it for the debugger, unless the
-            // user already resumed it (e.g. pressed Run/F9) while inside.
-            if (wasRunning
-                && runningProp != null
-                && runningProp.GetValue(DataContext) is bool nowRunning
-                && !nowRunning)
-            {
-                TryExecuteCommand("CommandVmPause");
-            }
-
+            // Debugger.Execute blocks until the dialog is closed. Run/Esc resume
+            // inside the debugger; Close leaves the current pause state alone.
             return true;
         }
 

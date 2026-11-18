@@ -96,8 +96,8 @@ namespace ZXMAK2.Host.SdlBackend.Views
 
             if (TerminalDialogInput.IsEscape(ev))
             {
-                _tryClose();
-                _closeRequested = true;
+                // Same as Run: resume emulation and close the debugger.
+                _dialog.Run();
                 return true;
             }
 

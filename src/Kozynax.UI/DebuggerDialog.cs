@@ -721,6 +721,7 @@ namespace Kozynax.UI
                 return;
             m_spectrum.DoRun();
             UpdateCPU(false);
+            RequestCancel();
         }
 
         public void Stop()

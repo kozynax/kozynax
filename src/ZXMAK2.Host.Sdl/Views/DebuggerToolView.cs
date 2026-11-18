@@ -24,7 +24,6 @@ namespace ZXMAK2.Host.SdlBackend.Views
         private IMainView _parent;
         private DebuggerTerminalSession _session;
         private bool _loopActive;
-        private bool _resumeOnClose;
         private bool _wired;
 
         public DebuggerToolView(ITerminal terminal, SdlRuntimeContext runtime)
@@ -82,7 +81,6 @@ namespace ZXMAK2.Host.SdlBackend.Views
                 _loopActive = false;
                 _session = null;
                 host.Dispose();
-                TryResumeAfterClose();
             }
         }
 
@@ -95,24 +93,6 @@ namespace ZXMAK2.Host.SdlBackend.Views
             else
                 Hide();
             return true;
-        }
-
-        private void TryResumeAfterClose()
-        {
-            if (!_resumeOnClose)
-                return;
-            _resumeOnClose = false;
-            var target = _dialog?.Target;
-            if (target == null || target.IsRunning)
-                return;
-            try
-            {
-                target.DoRun();
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex);
-            }
         }
 
         public void Hide()
@@ -177,10 +157,7 @@ namespace ZXMAK2.Host.SdlBackend.Views
                 }
 
                 if (_parent != null)
-                {
-                    _resumeOnClose = true;
                     Show(_parent);
-                }
             });
 
         private void InvokeOnUi(Action action)
