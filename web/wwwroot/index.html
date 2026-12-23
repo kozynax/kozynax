@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kozynax</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header>
+    <h1>Kozynax</h1>
+    <label>
+      Machine
+      <select id="machine"></select>
+    </label>
+    <button id="open" type="button" tabindex="-1">Open file</button>
+    <input id="file" type="file" hidden />
+    <button id="reset" type="button" tabindex="-1">Reset</button>
+    <button id="pause" type="button" tabindex="-1">Pause</button>
+    <button id="tape" type="button" tabindex="-1">Tape play</button>
+    <button id="boot" type="button" tabindex="-1">Quick boot</button>
+    <button id="full" type="button" tabindex="-1">Fullscreen</button>
+    <label class="check">
+      <input id="arrows" type="checkbox" />
+      Arrows as joystick
+    </label>
+    <label class="check">
+      <input id="debug" type="checkbox" />
+      Debug info
+    </label>
+  </header>
+  <main>
+    <div class="screen-wrap">
+      <canvas id="screen" width="320" height="256"></canvas>
+      <pre id="debug-info" hidden></pre>
+    </div>
+    <p id="status">Starting...</p>
+    <p class="hint">
+      Open a snapshot, tape or disk, then use the keyboard.
+      A tape does not type LOAD "" for you: on 48K press J, then Ctrl+P twice, then Enter.
+      Kempston joystick: gamepad, numpad, or arrow keys when that option is on.
+      Disks open read-only.
+    </p>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

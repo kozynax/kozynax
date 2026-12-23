@@ -1,0 +1,90 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kozynax.Web</RootNamespace>
+    <AssemblyName>Kozynax.Web</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <WasmEnableHotReload>false</WasmEnableHotReload>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Devices are created by type name, so the app assembly must stay intact. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Kozynax.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ICSharpCode.SharpZipLib.Patched" Version="1.2.0.9" />
+    <PackageReference Include="StbImageWriteSharp" Version="1.13.5" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+    <!-- System.Drawing.Common bundles System.Private.Windows.Core, which AOT needs. -->
+    <PackageReference Include="System.Formats.Nrbf" Version="10.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\ZXMAK2.Crc\**\*.cs" Link="Engine\Crc\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Dependency\**\*.cs" Link="Engine\Dependency\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Engine\**\*.cs" Link="Engine\Engine\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Engine.Cpu\**\*.cs" Link="Engine\Cpu\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Hardware\**\*.cs" Link="Engine\Hardware\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Hardware.Circuits\**\*.cs" Link="Engine\Circuits\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Hardware.GdbServer\**\*.cs" Link="Engine\Gdb\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Host\**\*.cs" Exclude="..\src\ZXMAK2.Host\Terminal\**\*.cs" Link="Engine\Host\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Host.Presentation\**\*.cs" Exclude="..\src\ZXMAK2.Host.Presentation\MainViewModel.cs;..\src\ZXMAK2.Host.Presentation\Launcher.cs" Link="Engine\Presentation\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Logging\**\*.cs" Link="Engine\Logging\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Model.Disk\**\*.cs" Link="Engine\Disk\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Model.Tape\**\*.cs" Link="Engine\Tape\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Mvvm\**\*.cs" Link="Engine\Mvvm\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\ZXMAK2.Resources\**\*.cs" Link="Engine\Resources\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\Kozui\**\*.cs" Link="Engine\Kozui\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\src\Kozynax.UI\**\*.cs" Exclude="..\src\Kozynax.UI\MainMenuFactory.cs;..\src\Kozynax.UI\MenuToolbarFactory.cs" Link="Engine\Ui\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\icons\kozynax.ico" LogicalName="ZXMAK2.Resources.Icons.IconApp.ico" />
+    <EmbeddedResource Include="..\icons\64x64.png" LogicalName="ZXMAK2.Resources.Icons.IconApp.png" />
+    <EmbeddedResource Include="..\src\ZXMAK2.Resources\Icons\**\*">
+      <LogicalName>ZXMAK2.Resources.Icons.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\src\ZXMAK2.Resources\DeviceIcons\**\*">
+      <LogicalName>ZXMAK2.Resources.DeviceIcons.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\src\ZXMAK2.Resources\Pictures\**\*">
+      <LogicalName>ZXMAK2.Resources.Pictures.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\src\ZXMAK2.Host\Keyboard.config" LogicalName="ZXMAK2.Host.Keyboard.config" />
+    <EmbeddedResource Include="..\src\ZXMAK2\machines.config" LogicalName="ZXMAK2.machines.config" />
+    <EmbeddedResource Include="..\src\ZXMAK2\boot.zip" LogicalName="ZXMAK2.Resources.boot.zip" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="PackWebRoms" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <_RomStage>$(IntermediateOutputPath)rom-stage</_RomStage>
+    </PropertyGroup>
+    <MakeDir Directories="$(_RomStage);wwwroot" />
+    <RemoveDir Directories="$(_RomStage)\roms" />
+    <ItemGroup>
+      <_RomFiles Include="..\src\ZXMAK2\roms\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RomFiles)" DestinationFiles="@(_RomFiles->'$(_RomStage)\roms\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="bash &quot;$(MSBuildThisFileDirectory)..\packaging\pack-roms.sh&quot; &quot;$(_RomStage)&quot;" />
+    <Copy SourceFiles="$(_RomStage)\ROMS.PAK" DestinationFiles="wwwroot\ROMS.PAK" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

@@ -37,7 +37,7 @@ namespace ZXMAK2.Hardware.General
             Category = BusDeviceCategory.Keyboard;
             Name = "KEYBOARD";
 
-            m_noDos = true;
+            m_noDos = false;
             m_mask = 0x01;
             m_port = 0xFE;
 

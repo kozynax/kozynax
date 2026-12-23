@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  font-family: sans-serif;
+}
+body {
+  margin: 0;
+  background: #111;
+  color: #eee;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #1c1c1c;
+}
+h1 {
+  font-size: 1.1rem;
+  margin: 0 0.5rem 0 0;
+}
+button, select {
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+}
+.check {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+main {
+  padding: 1rem;
+}
+.screen-wrap {
+  position: relative;
+  width: min(100%, 960px);
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  background: #000;
+  outline: none;
+}
+#debug-info {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  background: rgba(0, 128, 0, 0.75);
+  color: #ff0;
+  font: 12px/1.35 monospace;
+  pointer-events: none;
+  white-space: pre;
+}
+#status {
+  min-height: 1.2em;
+}
+.hint {
+  max-width: 48rem;
+  color: #bbb;
+  line-height: 1.4;
+}
+body.drop canvas {
+  outline: 2px solid #6cf;
+}
