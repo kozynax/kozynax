@@ -40,6 +40,10 @@ namespace Kozynax.Web
             => _machine.RunFrame();
 
         [JSExport]
+        public static void RunFrames(int count)
+            => _machine.RunFrames(count);
+
+        [JSExport]
         public static void SetPaused(bool paused)
             => _machine.Paused = paused;
 

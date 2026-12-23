@@ -194,44 +194,58 @@ namespace Kozynax.Web
             => _spectrum?.BusManager.FindDevice<ITapeDevice>()?.IsPlay ?? false;
 
         public void RunFrame()
+            => RunFrames(1);
+
+        public void RunFrames(int count)
         {
-            if (_spectrum == null || _paused)
+            if (_spectrum == null || _paused || count <= 0)
                 return;
 
-            _input.Scan();
-            _spectrum.ExecuteFrame();
+            for (var i = 0; i < count; i++)
+            {
+                _input.Scan();
+                _spectrum.ExecuteFrame();
+                QueueSound();
+                if (i == count - 1)
+                    PresentVideo();
+            }
+        }
 
+        private void PresentVideo()
+        {
             var ula = _spectrum.BusManager.FindDevice<IUlaDevice>();
             var video = ula?.VideoData;
-            if (video?.Buffer != null)
-            {
-                var width = video.Size.Width;
-                var height = video.Size.Height;
-                var pixels = width * height;
-                if (_rgba.Length != pixels * 4)
-                    _rgba = new byte[pixels * 4];
-                var src = video.Buffer;
-                for (var i = 0; i < pixels && i < src.Length; i++)
-                {
-                    var pixel = src[i];
-                    var dst = i * 4;
-                    _rgba[dst] = (byte)((pixel >> 16) & 0xFF);
-                    _rgba[dst + 1] = (byte)((pixel >> 8) & 0xFF);
-                    _rgba[dst + 2] = (byte)(pixel & 0xFF);
-                    _rgba[dst + 3] = 255;
-                }
-                BrowserVideo.Present(_rgba, width, height, video.Ratio);
-            }
+            if (video?.Buffer == null)
+                return;
 
-            var sound = _spectrum.BusManager.SoundFrame;
-            if (sound != null)
+            var width = video.Size.Width;
+            var height = video.Size.Height;
+            var pixels = width * height;
+            if (_rgba.Length != pixels * 4)
+                _rgba = new byte[pixels * 4];
+            var src = video.Buffer;
+            for (var i = 0; i < pixels && i < src.Length; i++)
             {
-                var buffer = sound.GetBuffer();
-                if (_audio.Length != buffer.Length * 4)
-                    _audio = new byte[buffer.Length * 4];
-                Buffer.BlockCopy(buffer, 0, _audio, 0, _audio.Length);
-                BrowserVideo.QueueAudio(_audio);
+                var pixel = src[i];
+                var dst = i * 4;
+                _rgba[dst] = (byte)((pixel >> 16) & 0xFF);
+                _rgba[dst + 1] = (byte)((pixel >> 8) & 0xFF);
+                _rgba[dst + 2] = (byte)(pixel & 0xFF);
+                _rgba[dst + 3] = 255;
             }
+            BrowserVideo.Present(_rgba, width, height, video.Ratio);
+        }
+
+        private void QueueSound()
+        {
+            var sound = _spectrum.BusManager.SoundFrame;
+            if (sound == null)
+                return;
+            var buffer = sound.GetBuffer();
+            if (_audio.Length != buffer.Length * 4)
+                _audio = new byte[buffer.Length * 4];
+            Buffer.BlockCopy(buffer, 0, _audio, 0, _audio.Length);
+            BrowserVideo.QueueAudio(_audio);
         }
 
         public void Dispose()

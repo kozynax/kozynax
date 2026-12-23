@@ -8,6 +8,7 @@ const pauseButton = document.getElementById('pause');
 const tapeButton = document.getElementById('tape');
 const debugToggle = document.getElementById('debug');
 const debugInfo = document.getElementById('debug-info');
+const maxSpeedToggle = document.getElementById('max-speed');
 
 let api = null;
 let audio = null;
@@ -20,6 +21,9 @@ let debugEnabled = false;
 let debugFrames = 0;
 let debugFrameMs = 0;
 let debugWindowStart = 0;
+let maxSpeed = false;
+const frameSamples = 44100 / 50;
+const maxBufferedSamples = frameSamples * 4;
 
 function setStatus(text) {
   statusEl.textContent = text;
@@ -54,6 +58,8 @@ function present(view, width, height, ratio) {
 function queueAudio(view) {
   if (!worklet)
     return;
+  if (maxSpeed && bufferedSamples > maxBufferedSamples)
+    return;
   const bytes = new Uint8Array(view.length);
   view.copyTo(bytes);
   const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
@@ -75,11 +81,15 @@ async function startAudio() {
 }
 
 function runFrame() {
+  runFrames(1);
+}
+
+function runFrames(count) {
   const start = debugEnabled ? performance.now() : 0;
-  api.RunFrame();
+  api.RunFrames(count);
   if (!debugEnabled)
     return;
-  debugFrames++;
+  debugFrames += count;
   debugFrameMs += performance.now() - start;
 }
 
@@ -96,7 +106,7 @@ function updateDebugInfo() {
   debugInfo.textContent =
     `FPS: ${fps.toFixed(2)}\n` +
     `Frame: ${frameMs.toFixed(2)} ms\n` +
-    `Target: 50.00\n` +
+    `Target: ${maxSpeed ? 'max' : '50.00'}\n` +
     `Canvas: ${canvas.width} x ${canvas.height}\n` +
     `Audio: ${audioStarted ? audioMs.toFixed(1) + ' ms' : 'off'}\n` +
     `Paused: ${api?.IsPaused() || hiddenPaused ? 'yes' : 'no'}`;
@@ -120,9 +130,16 @@ function pump() {
     updateDebugInfo();
     return;
   }
-  if (audioStarted) {
+  if (maxSpeed) {
+    const start = performance.now();
+    let frames = 0;
+    while (frames < 64 && performance.now() - start < 12) {
+      runFrames(4);
+      frames += 4;
+    }
+  } else if (audioStarted) {
     let guard = 0;
-    while (bufferedSamples < 44100 / 50 * 3 && guard++ < 8)
+    while (bufferedSamples < frameSamples * 3 && guard++ < 8)
       runFrame();
   } else {
     runFrame();
@@ -131,7 +148,7 @@ function pump() {
 }
 
 function schedule() {
-  if (audioStarted)
+  if (maxSpeed || audioStarted)
     requestAnimationFrame(schedule);
   else
     setTimeout(schedule, 20);
@@ -218,6 +235,10 @@ document.getElementById('full').addEventListener('click', () => {
 });
 document.getElementById('arrows').addEventListener('change', (event) => {
   api.SetArrowsAsJoystick(event.target.checked);
+  focusScreen();
+});
+maxSpeedToggle.addEventListener('change', (event) => {
+  maxSpeed = event.target.checked;
   focusScreen();
 });
 debugToggle.checked = localStorage.getItem('kozynax.debugInfo') === '1';
