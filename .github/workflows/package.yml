@@ -84,13 +84,18 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip ruby ruby-dev build-essential rpm
+          sudo apt-get install -y zip ruby ruby-dev build-essential rpm \
+            libarchive-tools zstd
           sudo gem install --no-document fpm
 
-      - name: Package .deb + portable zip
+      - name: Package .deb + .pkg.tar.zst + portable zip
         run: |
           mkdir -p artifacts/dist
           bash packaging/linux/make-deb.sh \
+            artifacts/publish/linux-x64 \
+            "${{ needs.version.outputs.version }}" \
+            artifacts/dist
+          bash packaging/linux/make-arch.sh \
             artifacts/publish/linux-x64 \
             "${{ needs.version.outputs.version }}" \
             artifacts/dist
@@ -230,6 +235,39 @@ jobs:
           path: artifacts/dist/*
           if-no-files-found: error
 
+  web:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install wasm-tools
+        run: dotnet workload install wasm-tools
+
+      - name: Publish web
+        run: |
+          dotnet publish web/Kozynax.Web.csproj -c Release \
+            -p:Version=${{ needs.version.outputs.version }} \
+            -o artifacts/publish/web
+
+      - name: Zip static site
+        run: |
+          mkdir -p artifacts/dist
+          bash packaging/make-zip.sh \
+            artifacts/publish/web/wwwroot \
+            "Kozynax-${{ needs.version.outputs.version }}-web" \
+            artifacts/dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: web
+          path: artifacts/dist/*
+          if-no-files-found: error
+
   release:
     # Tag pushes always release. Manual runs only when create_release is checked
     # (workflow_dispatch uses a branch ref, so the tag check alone is not enough).
@@ -243,6 +281,7 @@ jobs:
       - macos-sdl
       - windows-sdl
       - windows-winforms
+      - web
     runs-on: ubuntu-latest
     permissions:
       contents: write
