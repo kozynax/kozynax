@@ -6,7 +6,7 @@ class KozynaxPlayer extends AudioWorkletProcessor {
     this.buffered = 0;
     this.port.onmessage = (event) => {
       const samples = event.data;
-      const maxBuffered = 44100 / 50 * 8;
+      const maxBuffered = sampleRate / 50 * 8;
       if (this.buffered > maxBuffered)
         return;
       this.queue.push(samples);

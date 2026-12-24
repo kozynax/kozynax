@@ -22,8 +22,11 @@ let debugFrames = 0;
 let debugFrameMs = 0;
 let debugWindowStart = 0;
 let maxSpeed = false;
-const frameSamples = 44100 / 50;
-const maxBufferedSamples = frameSamples * 4;
+let audioSampleRate = 44100;
+let lastPumpTime = 0;
+let frameDebtMs = 0;
+const frameDurationMs = 1000 / 50;
+const maxCatchUpFrames = 4;
 
 function setStatus(text) {
   statusEl.textContent = text;
@@ -55,29 +58,58 @@ function present(view, width, height, ratio) {
   canvas.style.aspectRatio = `${width} / ${height * displayRatio}`;
 }
 
+function resampleToContext(samples, fromRate, toRate) {
+  if (fromRate === toRate)
+    return samples;
+  const inFrames = samples.length / 2;
+  const outFrames = Math.max(1, Math.round(inFrames * toRate / fromRate));
+  const out = new Int16Array(outFrames * 2);
+  for (let i = 0; i < outFrames; i++) {
+    const src = i * fromRate / toRate;
+    const i0 = Math.min(inFrames - 1, Math.floor(src));
+    const i1 = Math.min(inFrames - 1, i0 + 1);
+    const frac = src - i0;
+    out[i * 2] = samples[i0 * 2] + (samples[i1 * 2] - samples[i0 * 2]) * frac;
+    out[i * 2 + 1] = samples[i0 * 2 + 1] + (samples[i1 * 2 + 1] - samples[i0 * 2 + 1]) * frac;
+  }
+  return out;
+}
+
 function queueAudio(view) {
   if (!worklet)
     return;
+  const maxBufferedSamples = audioSampleRate / 50 * 4;
   if (maxSpeed && bufferedSamples > maxBufferedSamples)
     return;
   const bytes = new Uint8Array(view.length);
   view.copyTo(bytes);
-  const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+  const input = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
+  const samples = resampleToContext(input, 44100, audioSampleRate);
   worklet.port.postMessage(samples);
   bufferedSamples += samples.length / 2;
 }
 
 async function startAudio() {
-  if (audioStarted)
+  if (audioStarted || startAudio.pending)
     return;
-  audioStarted = true;
-  audio = new AudioContext({ sampleRate: 44100 });
-  await audio.audioWorklet.addModule('./audio-worklet.js');
-  worklet = new AudioWorkletNode(audio, 'kozynax-player', { outputChannelCount: [2] });
-  worklet.port.onmessage = (event) => { bufferedSamples = event.data; };
-  worklet.connect(audio.destination);
-  if (audio.state === 'suspended')
-    await audio.resume();
+  startAudio.pending = true;
+  try {
+    audio = new AudioContext({ sampleRate: 44100 });
+    audioSampleRate = audio.sampleRate || 44100;
+    await audio.audioWorklet.addModule('./audio-worklet.js');
+    worklet = new AudioWorkletNode(audio, 'kozynax-player', { outputChannelCount: [2] });
+    worklet.port.onmessage = (event) => { bufferedSamples = event.data; };
+    worklet.connect(audio.destination);
+    if (audio.state === 'suspended')
+      await audio.resume();
+    audioStarted = true;
+  } catch (error) {
+    worklet = null;
+    audioStarted = false;
+    console.warn(error);
+  } finally {
+    startAudio.pending = false;
+  }
 }
 
 function runFrame() {
@@ -102,7 +134,7 @@ function updateDebugInfo() {
     return;
   const fps = debugFrames * 1000 / elapsed;
   const frameMs = debugFrames ? debugFrameMs / debugFrames : 0;
-  const audioMs = bufferedSamples * 1000 / 44100;
+  const audioMs = bufferedSamples * 1000 / audioSampleRate;
   debugInfo.textContent =
     `FPS: ${fps.toFixed(2)}\n` +
     `Frame: ${frameMs.toFixed(2)} ms\n` +
@@ -127,31 +159,44 @@ function setDebugEnabled(enabled) {
 
 function pump() {
   if (!api || api.IsPaused() || hiddenPaused) {
+    lastPumpTime = performance.now();
+    frameDebtMs = 0;
     updateDebugInfo();
     return;
   }
+  const now = performance.now();
   if (maxSpeed) {
-    const start = performance.now();
+    const start = now;
     let frames = 0;
     while (frames < 64 && performance.now() - start < 12) {
       runFrames(4);
       frames += 4;
     }
-  } else if (audioStarted) {
-    let guard = 0;
-    while (bufferedSamples < frameSamples * 3 && guard++ < 8)
-      runFrame();
+    lastPumpTime = performance.now();
+    frameDebtMs = 0;
   } else {
-    runFrame();
+    if (!lastPumpTime) {
+      lastPumpTime = now;
+      runFrame();
+      updateDebugInfo();
+      return;
+    }
+    frameDebtMs += now - lastPumpTime;
+    lastPumpTime = now;
+    let ran = 0;
+    while (frameDebtMs >= frameDurationMs && ran < maxCatchUpFrames) {
+      runFrame();
+      frameDebtMs -= frameDurationMs;
+      ran++;
+    }
+    if (frameDebtMs > 100)
+      frameDebtMs = 0;
   }
   updateDebugInfo();
 }
 
 function schedule() {
-  if (maxSpeed || audioStarted)
-    requestAnimationFrame(schedule);
-  else
-    setTimeout(schedule, 20);
+  requestAnimationFrame(schedule);
   pump();
 }
 
@@ -239,6 +284,8 @@ document.getElementById('arrows').addEventListener('change', (event) => {
 });
 maxSpeedToggle.addEventListener('change', (event) => {
   maxSpeed = event.target.checked;
+  lastPumpTime = performance.now();
+  frameDebtMs = 0;
   focusScreen();
 });
 debugToggle.checked = localStorage.getItem('kozynax.debugInfo') === '1';
@@ -262,6 +309,8 @@ window.addEventListener('keyup', (event) => {
 window.addEventListener('blur', () => api.ReleaseKeys());
 document.addEventListener('visibilitychange', () => {
   hiddenPaused = document.hidden;
+  lastPumpTime = performance.now();
+  frameDebtMs = 0;
   if (document.hidden)
     api.ReleaseKeys();
 });
